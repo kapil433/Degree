@@ -10,7 +10,7 @@ const old=JSON.parse(localStorage.getItem('degree-atlas-v2')||'{}');
 if(!S.migrated && old && typeof old==='object'){for(const k of Object.keys(old)){if(k.startsWith('book-')||k.startsWith('done-')||k.startsWith('msc-')||k.startsWith('found-')||k.startsWith('a-')||k.startsWith('task-')||k.startsWith('paper-')||['admission','programme','centre','researchNotes','sessions','theme','goal','intention','reflection','weekTarget'].includes(k)){if(S[k]===undefined)S[k]=old[k]}}S.migrated=true;save()}
 }catch(e){}
 const categories=['Anthropology','Mathematics','Complexity'];
-const pages=[['home','Home','⌂'],['anth','Anthropology','◈'],['math','Mathematics','∑'],['complex','Complexity','◎'],['learning','Learning Lab','✦'],['projects','Projects & Labs','⚗'],['alex','Alexandria','▤']];
+const pages=[['home','Home','⌂'],['anth','Anthropology','◈'],['math','Mathematics','∑'],['complex','Complexity','◎'],['plan','My Plan','◷'],['learning','Learning Lab','✦'],['projects','Projects & Labs','⚗'],['alex','Alexandria','▤']];
 const focus={
 Anthropology:{description:'Human diversity, culture, evolution, ethnography, power and meaning.',open:'IGNOU July 2026 · MAANY',route:'a-main'},
 Mathematics:{description:'From undergraduate foundations through MUJ MSc Mathematics and Computational Science.',open:'MUJ MSc · Computational Science',route:'m-main'},
@@ -93,6 +93,7 @@ function statusLabel(status){return status==='Completed'||status==='Finished'?'s
 function progress(field){const c=cardsFor(field),done=countDone(c);return c.length?Math.round(100*done/c.length):0}
 function home(){
 let h='<div class="welcome"><div class="eyebrow">YOUR ACADEMIC WORLD</div><h1>Make knowledge <em>connect.</em></h1><p>Learn carefully. Follow the great ideas. Test them in the world. Build work that lasts.</p><div class="hero-actions"><button class="btn light" onclick="Atlas.go(\'math/foundations\')">Continue Mathematics</button><button class="btn ghost" onclick="Atlas.go(\'anth/courses\')">Explore Anthropology</button></div></div>';
+h+=homePlanCard();
 h+=section('Your learning spaces','Across three disciplines')+'<div class="metricgrid">'+categories.map((x,i)=>panel('<div class="eyebrow">'+esc(x)+'</div><div class="metric">'+progress(x)+'<small>%</small></div><div class="track"><i style="width:'+progress(x)+'%"></i></div><p class="muted">'+countDone(cardsFor(x))+' of '+cardsFor(x).length+' course and topic milestones marked complete</p><button class="textbutton" onclick="Atlas.go(\''+routeName(x)+'/courses\')">Explore '+esc(x)+' →</button>','metriccard')).join('')+'</div>';
 h+=section('Choose a direction')+'<div class="featuregrid">'+[
 ['Learn','Select a course, explore its real topics, and find a primary book or open course.','anth/courses','◈'],
@@ -281,10 +282,101 @@ return section('Ambitious research ideas','Each idea must be tested against the 
 function alex(){
 return head('PERSONAL READING UNIVERSE','Alexandria Library','Explore literature, ideas and intellectual history alongside the formal degree curricula.')+panel('<div class="alex-card"><div><div class="eyebrow">OPEN YOUR LIBRARY</div><h2>Alexandria</h2><p>Browse your separate library and return to Degree Atlas when you want to connect a book to mathematics, anthropology or complexity.</p><div class="actionrow">'+link(C.official.alex,'Launch Alexandria','btn primary')+link('https://github.com/kapil433/Alexandria','View source','btn')+'</div></div><div class="library-shape">A</div></div>')+section('Reading progress across the atlas')+'<div class="metricgrid">'+categories.map(x=>panel('<div class="eyebrow">'+x+'</div><div class="metric">'+savedCount(x)+'</div><p>Books marked Finished</p>')).join('')+'</div>';
 }
+/* ── My Plan: protected time, research programme, book notes, AI prompts, milestones ── */
+function isoWeek(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=t.getUTCFullYear();const w=Math.ceil(((t-Date.UTC(y,0,1))/864e5+1)/7);return y+'-W'+String(w).padStart(2,'0')}
+function weekShift(key,n){const [y,w]=key.split('-W').map(Number);const jan4=new Date(Date.UTC(y,0,4));const mon=new Date(jan4);mon.setUTCDate(jan4.getUTCDate()-((jan4.getUTCDay()||7)-1)+(w-1)*7+n*7);return isoWeek(new Date(mon.getUTCFullYear(),mon.getUTCMonth(),mon.getUTCDate()))}
+const planBlocks=[
+['mon','Mon · Morning maths block','60 min before work. Pen and paper first; AI only after 25 minutes of your own struggle.',60],
+['tue','Tue · Morning maths block','60 min. Proofs and problems from this week’s MUJ course.',60],
+['wed','Wed · Morning maths block','60 min. Mix in one older problem type (interleaving).',60],
+['thu','Thu · Morning maths block','60 min. Teach one idea back to Claude by voice.',60],
+['fri','Fri · Morning maths block','60 min. Light day: redo one problem you got wrong.',60],
+['sat','Sat · Research block','3 hours. One research question, Autiqa data and the week’s reading.',180],
+['sun','Sun · Review and write','1 hour. Weekly review, then a 300-word note or blog draft.',60]
+];
+function weekRec(key){const all=S.planWeeks&&typeof S.planWeeks==='object'?S.planWeeks:{};return all[key]||{}}
+function weekMinutes(key){const r=weekRec(key);let m=0;for(const b of planBlocks)if(r[b[0]])m+=b[3];m+=Number(r.reading)||0;return m}
+function weekTarget(key){const prev=weekShift(key,-1);const prevMin=weekMinutes(prev);const hadPrev=Object.keys(weekRec(prev)).length>0;return hadPrev&&prevMin<300?300:600}
+function setWeek(key,field,value){const all=S.planWeeks&&typeof S.planWeeks==='object'?S.planWeeks:{};all[key]=Object.assign({},all[key],{[field]:value});set('planWeeks',all);paint()}
+const shelves=['Spine','Degree companion','Wide reading'];
+const starterQuestion='How do new kinds of vehicle (EVs, CNG, SUVs) spread across Indian districts, and what does that spread say about status, aspiration and trust?';
+const qStatuses=['Idea','Reading','Testing','Written up'];
+const aiPrompts=[
+['Hint ladder (after 25 minutes of trying)','I am working on this problem from my MUJ MSc course: [paste problem]. Here is my attempt so far: [paste]. Do not solve it. Give me only the smallest hint that gets me unstuck. If I ask again, give a slightly bigger hint. Stop before the full solution.'],
+['Teach-back','I am going to explain [topic] to you in my own words. Listen, then tell me the first place my explanation is wrong, vague or missing a condition. Then ask me two questions that test whether I really understand it. Be strict.'],
+['Book challenge (after you write your note)','I just finished [book] by [author]. Here is my 200-word note and the question it raised for me: [paste]. Challenge my reading: what did I miss, what would a critic from another school say, and is my question researchable with Indian data?'],
+['Monthly quiz (no notes open)','Here are the topics I studied this month: [list]. Quiz me one question at a time, mixing definitions, “why does this condition matter?” and small calculations. Wait for my answer each time. At the end, list what is shaky so I can revisit it next month.'],
+['Weekly review','Here is my week: protected hours [x of target], what I studied, what I read, what I avoided: [paste]. Tell me honestly what I avoided and why it might matter, and suggest the single most important learning task for next week. Do not suggest more hours.'],
+['Research sparring partner','My research question is: [question]. My data is [Autiqa vehicle registrations by district, maker, fuel, month]. Give me the three strongest objections a social scientist would raise, one simple first analysis I can run in 3 hours, and two papers I should check (I will verify them myself).']
+];
+const milestones=[
+['q1','Morning block held for 12 weeks (5 days a week)','90 days'],
+['q2','Alexandria books sorted into Spine, Degree companion, Wide reading','90 days'],
+['q3','First Spine book finished with a note and a question','90 days'],
+['q4','One research question matched to one Autiqa dataset','90 days'],
+['q5','First post live in the Complexity Lab section of the blog','90 days'],
+['y1','About 20 books read, 12 blog posts published','Year 1 · 2027'],
+['y2','First full study written (question, data, model, fieldwork notes)','Year 1 · 2027'],
+['y3','MA dissertation topic chosen to double as Autiqa field research','Year 1 · 2027'],
+['y4','Study shared with two professors for feedback','Year 1 · 2027'],
+['z1','Both degrees complete','Years 2–3'],
+['z2','Paper submitted or posted as a preprint','Years 2–3'],
+['z3','Decide: Complexity Science PhD, or research arm inside Autiqa','Years 2–3']
+];
+function planPage(){
+const key=isoWeek(new Date());
+let h=head('YOUR LEARNING AND RESEARCH PLAN','Learn deeply, not just finish','About 10 protected hours a week, one research programme, and habits that turn reading into questions.')+tabbar([['week','This week'],['research','Research programme'],['notes','Book notes'],['prompts','AI study prompts'],['milestones','Milestones']]);
+if(!tab||tab==='week')h+=planWeek(key);
+if(tab==='research')h+=planResearch();
+if(tab==='notes')h+=planNotes();
+if(tab==='prompts')h+=planPrompts();
+if(tab==='milestones')h+=planMilestones();
+return h;
+}
+function planWeek(key){
+const r=weekRec(key),mins=weekMinutes(key),target=weekTarget(key),pct=Math.min(100,Math.round(100*mins/target));
+let h='<div class="duogrid">'+panel('<div class="eyebrow">WEEK '+esc(key.split('-W')[1])+' · PROTECTED LEARNING TIME</div><div class="metric">'+(mins/60).toFixed(1)+' <small>of '+(target/60)+' hours</small></div><div class="track"><i style="width:'+pct+'%"></i></div><p class="muted">'+(target===300?'Last week was light, so this week’s target is 5 hours. No catching up at night.':'Target: 10 hours. Sleep comes first; a skipped block stays skipped.')+'</p>')
++panel('<h3>Rules that keep it real</h3><ul class="planrules"><li>The morning block is never moved for Autiqa work.</li><li>Phone outside the room; AI opens only after 25 minutes.</li><li>Exam months: Saturday becomes revision.</li><li>Fewer than 5 hours? Next week’s target is 5, not 15.</li></ul>')+'</div>';
+h+=section('Blocks this week','Tick a block when it actually happened')+panel(planBlocks.map(b=>'<label class="taskline"><input type="checkbox" '+(r[b[0]]?'checked':'')+' onchange="Atlas.planBlock(\''+b[0]+'\',this.checked)"><span><b>'+esc(b[1])+'</b> <small class="muted">· '+b[3]+' min</small><br><small class="muted">'+esc(b[2])+'</small></span></label>').join('')
++'<div class="plan-row"><div><strong>Commute and lunch reading</strong><small>Alexandria book or an anthropology reading. Minutes this week.</small></div><input type="number" min="0" max="900" step="5" class="input small" aria-label="Reading minutes this week" value="'+esc(r.reading||0)+'" onchange="Atlas.planReading(this.value)"></div>');
+const hist=[];for(let i=7;i>=0;i--){const k=weekShift(key,-i);hist.push([k,weekMinutes(k)])}
+h+=section('Last 8 weeks','Hours of protected learning')+panel('<div class="planbars">'+hist.map(([k,m])=>'<div class="planbar" title="'+esc(k)+': '+(m/60).toFixed(1)+' h"><i style="height:'+Math.min(100,Math.round(m/6))+'%"></i><small>'+esc(k.split('-W')[1])+'</small></div>').join('')+'</div><p class="muted">Bar height: hours against the 10-hour target.</p>');
+return h;
+}
+function planResearch(){
+const qs=Array.isArray(S.researchQuestions)?S.researchQuestions:[];
+let h=panel('<div class="eyebrow">THE AMBITIOUS DIRECTION · WORKING NAME</div><h3>India Society Observatory</h3><p>Study how Indian society changes, using AI on real behaviour data, read with an anthropologist’s eye. Mathematics gives the tools (networks, spread, probability, forecasting). Anthropology gives the questions (what a car means, status, aspiration, trust). Autiqa gives the data: vehicle registrations by district, maker, fuel and month.</p><div class="actionrow"><button class="btn" onclick="Atlas.go(\'projects/studio\')">Studio: vehicle adoption project</button><button class="btn" onclick="Atlas.go(\'projects/labs\')">Diffusion simulator</button>'+link('https://kapil433.github.io/personal-blog/','Blog · Complexity Lab','btn')+'</div>','notice');
+h+=section('Research question log',qs.length+' questions')+panel('<p class="muted">Every book note can add a question here. Move a question forward only when you have done the work for that stage.</p><textarea id="newq" placeholder="A question you could test with data, fieldwork or a model"></textarea><div class="actionrow"><button class="btn primary" onclick="Atlas.addQuestion()">Add question</button>'+(qs.some(q=>q.q===starterQuestion)?'':'<button class="btn" onclick="Atlas.addStarterQuestion()">Add the starter question</button>')+'</div>');
+h+=qs.length?'<div class="articlelist">'+qs.map((q,i)=>panel('<div class="paper-meta">'+badge(q.status||'Idea')+' '+badge(q.date||'')+(q.source?' '+badge('From: '+q.source):'')+'</div><h3>'+esc(q.q)+'</h3><div class="actionrow"><select class="input" aria-label="Stage" onchange="Atlas.questionStatus('+i+',this.value)">'+qStatuses.map(s=>'<option '+((q.status||'Idea')===s?'selected':'')+'>'+s+'</option>').join('')+'</select><button class="textbutton" onclick="Atlas.removeQuestion('+i+')">Remove</button></div>')).join('')+'</div>':'';
+return h;
+}
+function planNotes(){
+const notes=Array.isArray(S.bookNotes)?S.bookNotes:[];const year=String(new Date().getFullYear());const thisYear=notes.filter(n=>(n.date||'').startsWith(year)).length;
+let h='<div class="duogrid">'+panel('<div class="eyebrow">ONE BOOK · ONE NOTE · ONE QUESTION</div><div class="metric">'+thisYear+' <small>of about 20 books in '+year+'</small></div><div class="track"><i style="width:'+Math.min(100,thisYear*5)+'%"></i></div><p class="muted">Write the note before asking AI anything. Abandoning a book after 50 pages is fine: write one line on why.</p>')
++panel('<h3>Three shelves</h3><p><b>Spine</b> (half your reading): books that feed the research direction. <b>Degree companion</b> (about a third): books beside this term’s papers. <b>Wide reading</b>: fiction and anything that pulls you.</p>'+link(C.official.alex,'Open Alexandria','btn'))+'</div>';
+h+=section('Add a book note')+panel('<div class="filters"><input id="nb-book" class="input grow" placeholder="Book and author"><select id="nb-shelf" class="input" aria-label="Shelf">'+shelves.map(s=>'<option>'+s+'</option>').join('')+'</select></div><textarea id="nb-note" placeholder="Your 200-word note, in your own words"></textarea><input id="nb-q" class="input grow" style="width:100%;margin-top:10px" placeholder="One question this book raised for you"><div class="actionrow"><button class="btn primary" onclick="Atlas.addBookNote()">Save note</button><span class="muted" id="nb-count"></span></div>');
+h+=notes.length?section('Your notes',notes.length+' saved')+'<div class="articlelist">'+notes.slice().reverse().map((n,ri)=>{const i=notes.length-1-ri;return panel('<div class="paper-meta">'+badge(n.shelf||'Spine')+' '+badge(n.date||'')+'</div><h3>'+esc(n.book)+'</h3><p>'+esc(n.note)+'</p>'+(n.question?'<p><b>Question:</b> '+esc(n.question)+'</p>':'')+'<button class="textbutton" onclick="Atlas.removeBookNote('+i+')">Remove</button>')}).join('')+'</div>':'';
+return h;
+}
+function planPrompts(){
+return panel('<div class="eyebrow">USE AI AS A TUTOR, NOT A SHORTCUT</div><p>Copy a prompt, fill the brackets, paste it into Claude. The test of learning: can you explain or use it with the chat closed? Submitted assignments stay in your own words; check IGNOU and MUJ rules on AI use.</p>','notice')+'<div class="toolgrid">'+aiPrompts.map((p,i)=>panel('<h3>'+esc(p[0])+'</h3><p class="muted">'+esc(p[1])+'</p><button class="btn" onclick="Atlas.copyPrompt('+i+',this)">Copy prompt</button>')).join('')+'</div>';
+}
+function planMilestones(){
+const groups=[...new Set(milestones.map(m=>m[2]))];
+return groups.map(g=>section(g,milestones.filter(m=>m[2]===g&&S['ms-'+m[0]]).length+' of '+milestones.filter(m=>m[2]===g).length+' done')+panel(milestones.filter(m=>m[2]===g).map(m=>'<label class="taskline"><input type="checkbox" '+(S['ms-'+m[0]]?'checked':'')+' onchange="Atlas.set(\'ms-'+m[0]+'\',this.checked);Atlas.refresh()"><span>'+esc(m[1])+'</span></label>').join(''))).join('')+'<p class="muted">Dates are a first guess until the IGNOU and MUJ exam calendars are confirmed.</p>';
+}
+function homePlanCard(){const key=isoWeek(new Date()),mins=weekMinutes(key),target=weekTarget(key);return panel('<div class="eyebrow">THIS WEEK’S PROTECTED LEARNING</div><div class="metric">'+(mins/60).toFixed(1)+' <small>of '+(target/60)+' hours</small></div><div class="track"><i style="width:'+Math.min(100,Math.round(100*mins/target))+'%"></i></div><div class="actionrow"><button class="btn primary" onclick="Atlas.go(\'plan/week\')">Open my plan</button><button class="btn" onclick="Atlas.go(\'plan/notes\')">Add a book note</button></div>','metriccard')}
+function addQuestion(){const t=(el('newq')?.value||'').trim();if(!t)return;const qs=Array.isArray(S.researchQuestions)?S.researchQuestions:[];qs.push({q:t,date:new Date().toISOString().slice(0,10),status:'Idea'});set('researchQuestions',qs);paint()}
+function addStarterQuestion(){const qs=Array.isArray(S.researchQuestions)?S.researchQuestions:[];qs.push({q:starterQuestion,date:new Date().toISOString().slice(0,10),status:'Idea',source:'Plan, Dec 2026'});set('researchQuestions',qs);paint()}
+function questionStatus(i,v){const qs=S.researchQuestions||[];if(qs[i]){qs[i].status=v;set('researchQuestions',qs)}}
+function removeQuestion(i){const qs=S.researchQuestions||[];if(qs[i]&&confirm('Remove this question?')){qs.splice(i,1);set('researchQuestions',qs);paint()}}
+function addBookNote(){const book=(el('nb-book')?.value||'').trim(),note=(el('nb-note')?.value||'').trim(),q=(el('nb-q')?.value||'').trim(),shelf=el('nb-shelf')?.value||'Spine';if(!book||!note){alert('Add the book and your note first.');return}const date=new Date().toISOString().slice(0,10);const notes=Array.isArray(S.bookNotes)?S.bookNotes:[];notes.push({book,note,question:q,shelf,date});set('bookNotes',notes);if(q){const qs=Array.isArray(S.researchQuestions)?S.researchQuestions:[];qs.push({q,date,status:'Idea',source:book});set('researchQuestions',qs)}paint()}
+function removeBookNote(i){const n=S.bookNotes||[];if(n[i]&&confirm('Remove this note?')){n.splice(i,1);set('bookNotes',n);paint()}}
+function copyPrompt(i,btn){const text=aiPrompts[i]&&aiPrompts[i][1];if(!text)return;const done=()=>{if(btn){btn.textContent='Copied';setTimeout(()=>{btn.textContent='Copy prompt'},1600)}};if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>prompt('Copy this prompt:',text));else prompt('Copy this prompt:',text)}
 function paint(){
 document.title=(pages.find(x=>x[0]===page)?.[1]||'Degree Atlas')+' · Degree Atlas';
 nav();let html='';
-if(page==='home')html=home();else if(['anth','math','complex'].includes(page))html=discipline();else if(page==='learning')html=learnLab();else if(page==='projects')html=projectLab();else html=alex();
+if(page==='home')html=home();else if(['anth','math','complex'].includes(page))html=discipline();else if(page==='plan')html=planPage();else if(page==='learning')html=learnLab();else if(page==='projects')html=projectLab();else html=alex();
 el('app').innerHTML=html+'<footer><span>Degree Atlas · Independent academic companion · Data saved locally</span><span>University deadlines and registration must be confirmed in the official portals.</span></footer>';
 if(page==='projects'&&(!tab||tab==='labs'))simDraw();
 }
@@ -333,7 +425,9 @@ const Atlas={
 go,set,mark:markCourse,course:setCourse,topic:showTopic,discover,stage:setStage,searchCourse,
 bookRoute(id){bookRoute=id;paint()},researchTopic:topicSearch,setEssayTopic:essayTopic,searchPapers,
 grade:rate,logTime,resetWeek,projectNote,backup,importFile,dark,
-simStep,simReset,simRange,simSeeds
+simStep,simReset,simRange,simSeeds,
+planBlock(id,v){setWeek(isoWeek(new Date()),id,v)},planReading(v){setWeek(isoWeek(new Date()),'reading',Math.max(0,Math.min(900,Number(v)||0)))},
+addQuestion,addStarterQuestion,questionStatus,removeQuestion,addBookNote,removeBookNote,copyPrompt,refresh(){paint()}
 };
 window.Atlas=Atlas;
 if(S.theme==='dark')document.body.classList.add('dark');

@@ -14,6 +14,7 @@ Mobile-first academic discovery and research companion in this GitHub Pages repo
 - **Reading paths:** 25 current books per field in an ordered complete pathway, with nine additional specialist and fiction routes. This is an expandable selection, not a permanent cap.
 - **Research discovery:** Selected primary papers plus optional OpenAlex scholarly search for up to 100 results per query. Database rankings do not constitute editorial verification.
 - **Essays, media and labs:** Topic exploration, educational publications, credible open lectures, and a browser-based threshold-diffusion simulation.
+- **My Plan:** About 10 protected learning hours a week (weekday morning maths blocks, Saturday research block, Sunday review), an 8-week history, a research programme (working name: India Society Observatory) with a research question log, a one book · one note · one question journal tied to Alexandria, copyable AI study prompts, and 90-day, 1-year and 3-year milestones.
 - **Learning Lab:** Retrieval practice, spaced revision, learning-method references, study time and notes.
 - **Alexandria:** Link to the external personal library.
 
